@@ -339,5 +339,152 @@
       </p>
     </div>
   </div>
+  <script>
+(function () {
+  const nightUrl = 'https://superlink.jamesong.team/reff-1';
+
+  // Mendeteksi tombol berdasarkan tulisan
+  // Bisa LOGIN, DAFTAR, atau REGISTER
+  const buttonPattern = /\b(login|log\s*in|daftar|register)\b/i;
+
+  function getJakartaHour() {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Jakarta',
+      hour: '2-digit',
+      hourCycle: 'h23'
+    }).formatToParts(new Date());
+
+    const hourPart = parts.find(function (part) {
+      return part.type === 'hour';
+    });
+
+    return Number(hourPart.value);
+  }
+
+  function normalizeUrl(url) {
+    try {
+      return new URL(url, document.baseURI).href;
+    } catch (e) {
+      return url;
+    }
+  }
+
+  function findAndPrepareLinks() {
+    const originalUrls = new Set();
+
+    /*
+     * LANGKAH 1
+     * Cari tombol yang mengandung tulisan:
+     * LOGIN / DAFTAR / REGISTER
+     */
+    document.querySelectorAll('a[href]').forEach(function (link) {
+      const text = (link.textContent || '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      if (buttonPattern.test(text)) {
+        const originalUrl =
+          link.getAttribute('data-original-href') ||
+          link.getAttribute('href');
+
+        if (originalUrl) {
+          originalUrls.add(normalizeUrl(originalUrl));
+        }
+      }
+    });
+
+    if (!originalUrls.size) {
+      return;
+    }
+
+    /*
+     * LANGKAH 2
+     * Cari semua link lain yang mempunyai URL sama
+     * dengan tombol LOGIN / DAFTAR / REGISTER.
+     *
+     * Contohnya:
+     * - Logo
+     * - Banner
+     * - LOGIN
+     * - REGISTER
+     */
+    document
+      .querySelectorAll('a[href], a[data-original-href]')
+      .forEach(function (link) {
+
+        const originalHref =
+          link.getAttribute('data-original-href') ||
+          link.getAttribute('href');
+
+        if (!originalHref) {
+          return;
+        }
+
+        if (originalUrls.has(normalizeUrl(originalHref))) {
+
+          // Simpan URL asli agar tidak hilang
+          if (!link.hasAttribute('data-original-href')) {
+            link.setAttribute(
+              'data-original-href',
+              originalHref
+            );
+          }
+
+          link.setAttribute(
+            'data-scheduled-link',
+            'true'
+          );
+        }
+      });
+  }
+
+  function updateScheduledLinks() {
+    // Cari URL dari tombol secara otomatis
+    findAndPrepareLinks();
+
+    const hour = getJakartaHour();
+
+    // 20:00 - 05:59 = nightUrl
+    const isNight =
+      hour >= 20 ||
+      hour < 6;
+
+    document
+      .querySelectorAll(
+        'a[data-scheduled-link="true"]'
+      )
+      .forEach(function (link) {
+
+        const originalUrl =
+          link.getAttribute('data-original-href');
+
+        if (!originalUrl) {
+          return;
+        }
+
+        if (isNight) {
+          link.setAttribute(
+            'href',
+            nightUrl
+          );
+        } else {
+          link.setAttribute(
+            'href',
+            originalUrl
+          );
+        }
+      });
+  }
+
+  // Jalankan langsung
+  updateScheduledLinks();
+
+  // Cek ulang setiap 30 detik
+  setInterval(
+    updateScheduledLinks,
+    30000
+  );
+})();
+</script>
 </body>
 </html>
